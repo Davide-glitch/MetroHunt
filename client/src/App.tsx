@@ -4,6 +4,7 @@ import { GoalTracker } from './components/GoalTracker';
 import { FinancialMetrics } from './components/FinancialMetrics';
 import { PortfolioTable } from './components/PortfolioTable';
 import { Marketplace } from './components/Marketplace';
+import { AuditLedger } from './components/AuditLedger';
 import { LoanModal } from './components/LoanModal';
 import { VictoryModal } from './components/VictoryModal';
 import type { VictoryInfo } from './components/VictoryModal';
@@ -15,7 +16,7 @@ import { useToast } from './hooks/useToast';
 import { api, ApiError, tokenStore } from './lib/api';
 import { formatSignedMoney } from './lib/format';
 import { DEFAULT_GOAL } from './lib/gameConfig';
-import type { AuthResponse, PlayerState, Property, WorkTier } from './lib/types';
+import type { AuditLogEntry, AuthResponse, PlayerState, Property, WorkTier } from './lib/types';
 
 type View = 'lobby' | 'game';
 type BusyAction = 'advance' | 'buy' | 'renovate' | 'loan';
@@ -24,6 +25,7 @@ export function App() {
   const [view, setView] = useState<View>('lobby');
   const [player, setPlayer] = useState<PlayerState | null>(null);
   const [listings, setListings] = useState<Property[]>([]);
+  const [ledger, setLedger] = useState<AuditLogEntry[]>([]);
   const [busy, setBusy] = useState<BusyAction | null>(null);
   const [isLoanOpen, setIsLoanOpen] = useState(false);
   const [isWorkDealOpen, setIsWorkDealOpen] = useState(false);
@@ -54,6 +56,7 @@ export function App() {
       playerRef.current = null;
       setPlayer(null);
       setListings([]);
+      setLedger([]);
       setVictory(null);
       setView('lobby');
       if (message) showToast(message);
@@ -73,20 +76,22 @@ export function App() {
   );
 
   const refresh = useCallback(async () => {
-    const [state, open] = await Promise.all([api.state(), api.listings()]);
+    const [state, open, entries] = await Promise.all([api.state(), api.listings(), api.ledger()]);
     applyState(state);
     setListings(open);
+    setLedger(entries);
   }, [applyState]);
 
   // Resume a stored session on page load (the lobby offers "continue" once it is loaded).
   useEffect(() => {
     if (!tokenStore.get()) return;
     let cancelled = false;
-    Promise.all([api.state(), api.listings()]).then(
-      ([state, open]) => {
+    Promise.all([api.state(), api.listings(), api.ledger()]).then(
+      ([state, open, entries]) => {
         if (cancelled) return;
         applyState(state);
         setListings(open);
+        setLedger(entries);
       },
       (error: unknown) => {
         if (error instanceof ApiError && error.status === 401) tokenStore.clear();
@@ -258,6 +263,8 @@ export function App() {
           onGenerateListings={handleGenerateListings}
           isBuying={busy === 'buy'}
         />
+
+        <AuditLedger entries={ledger} onRefresh={() => refresh().catch(reportError)} />
       </main>
 
       <Toast message={toast} />
