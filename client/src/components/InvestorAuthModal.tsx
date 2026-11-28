@@ -27,7 +27,7 @@ interface InvestorAuthModalProps {
   initialMode?: 'signin' | 'register';
   initialName?: string;
   onClose: () => void;
-  onSuccess: (data: AuthResponse) => void;
+  onSuccess: (data: AuthResponse, mode: 'signin' | 'register') => void;
 }
 
 export const InvestorAuthModal: React.FC<InvestorAuthModalProps> = ({
@@ -201,7 +201,7 @@ export const InvestorAuthModal: React.FC<InvestorAuthModalProps> = ({
         // Ignore localStorage error
       }
 
-      onSuccess(data as AuthResponse);
+      onSuccess(data as AuthResponse, mode);
       onClose();
     } catch (err: any) {
       setErrorMessage(`Connection error: ${err.message || 'Server is not reachable'}`);

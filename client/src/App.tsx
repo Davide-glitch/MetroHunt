@@ -15,7 +15,6 @@ import { Toast } from './components/Toast';
 import { useToast } from './hooks/useToast';
 import { api, ApiError, tokenStore } from './lib/api';
 import { formatSignedMoney } from './lib/format';
-import { DEFAULT_GOAL } from './lib/gameConfig';
 import type { AuditLogEntry, AuthResponse, PlayerState, Property, WorkTier } from './lib/types';
 
 type View = 'lobby' | 'game';
@@ -204,8 +203,9 @@ export function App() {
     return (
       <>
         <LobbyPage
-          initialPlayerName={player?.userName ?? ''}
-          initialTarget={player?.targetNetWorth ?? DEFAULT_GOAL}
+          signedInPlayer={player}
+          onContinue={() => setView('game')}
+          onSignOut={() => signOut('Signed out. Your career is saved.')}
           onAuthSuccess={handleAuthSuccess}
           onNotify={showToast}
         />
