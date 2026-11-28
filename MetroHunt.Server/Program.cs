@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.Hubs;
+using MetroHunt.Server.Infrastructure;
 using MetroHunt.Server.Models;
 using MetroHunt.Server.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -97,6 +98,9 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     });
 
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddProblemDetails();
+
 // 7. OpenAPI / Swagger Documentation
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -114,6 +118,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())

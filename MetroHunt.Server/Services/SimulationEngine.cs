@@ -239,7 +239,7 @@ namespace MetroHunt.Server.Services
                 _logger.LogInformation(ex, "Purchase of property {PropertyId} lost a race", propertyId);
                 return new PropertyBuyResult
                 {
-                    Message = "This listing changed while you were buying it. Refresh the market and try again."
+                    Message = "This listing or your balance changed while you were buying. Refresh and try again."
                 };
             }
 

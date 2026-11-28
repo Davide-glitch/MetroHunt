@@ -16,6 +16,37 @@ namespace MetroHunt.Server.Data
         public DbSet<MarketEvent> MarketEvents => Set<MarketEvent>();
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            RotatePlayerConcurrencyStamps();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            RotatePlayerConcurrencyStamps();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Identity already uses ConcurrencyStamp as an optimistic concurrency token, but only
+        /// UserManager changes it. Rotating it on every player update means two requests that
+        /// read the same balance (e.g. a double-clicked "Advance Turn") cannot both write it:
+        /// the second one fails with DbUpdateConcurrencyException instead of silently
+        /// overwriting the first.
+        /// </summary>
+        private void RotatePlayerConcurrencyStamps()
+        {
+            ChangeTracker.DetectChanges();
+            foreach (var entry in ChangeTracker.Entries<PlayerUser>())
+            {
+                if (entry.State == EntityState.Modified)
+                {
+                    entry.Entity.ConcurrencyStamp = Guid.NewGuid().ToString();
+                }
+            }
+        }
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
