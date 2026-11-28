@@ -6,7 +6,7 @@ import { PortfolioTable } from './components/PortfolioTable';
 import { Marketplace } from './components/Marketplace';
 import { LoanModal } from './components/LoanModal';
 import { VictoryModal } from './components/VictoryModal';
-import type { VictoryData } from './components/VictoryModal';
+import type { VictoryInfo } from './components/VictoryModal';
 import { LobbyPage } from './components/LobbyPage';
 import { WorkDealModal } from './components/WorkDealModal';
 import { MarketCycleTimer } from './components/MarketCycleTimer';
@@ -27,7 +27,7 @@ export function App() {
   const [busy, setBusy] = useState<BusyAction | null>(null);
   const [isLoanOpen, setIsLoanOpen] = useState(false);
   const [isWorkDealOpen, setIsWorkDealOpen] = useState(false);
-  const [victory, setVictory] = useState<VictoryData | null>(null);
+  const [victory, setVictory] = useState<VictoryInfo | null>(null);
   const { toast, showToast } = useToast();
 
   // Latest state for callbacks that compare "before" and "after" a refresh.
@@ -38,11 +38,10 @@ export function App() {
     const previous = playerRef.current;
     if (previous?.id === state.id && previous.goalReachedAtTurn === null && state.goalReachedAtTurn !== null) {
       setVictory({
-        winnerId: state.id,
-        winnerName: state.userName,
-        finalNetWorth: state.netWorth,
-        totalTurns: state.goalReachedAtTurn,
+        playerName: state.userName,
+        netWorth: state.netWorth,
         target: state.targetNetWorth,
+        turn: state.goalReachedAtTurn,
       });
     }
     playerRef.current = state;
@@ -293,7 +292,11 @@ export function App() {
         isTakingLoan={busy === 'loan'}
       />
 
-      <VictoryModal victory={victory} currentUserId={player.id} onResetGame={handleAbandonCareer} />
+      <VictoryModal
+        victory={victory}
+        onKeepPlaying={() => setVictory(null)}
+        onStartNewCareer={handleAbandonCareer}
+      />
     </div>
   );
 }
