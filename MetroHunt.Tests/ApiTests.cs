@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using MetroHunt.Server.Data;
 using MetroHunt.Server.DTOs;
 using MetroHunt.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MetroHunt.Tests
 {
@@ -130,6 +133,23 @@ namespace MetroHunt.Tests
             int succeeded = responses.Count(r => r.StatusCode == HttpStatusCode.OK);
             var state = await client.GetFromJsonAsync<PlayerStateDto>("/api/game/state");
             Assert.Equal(succeeded, state!.TurnsSurvived);
+        }
+
+        [Fact]
+        public async Task A_token_for_a_career_that_no_longer_exists_is_rejected()
+        {
+            var client = await _factory.CreatePlayerClientAsync();
+            var state = await client.GetFromJsonAsync<PlayerStateDto>("/api/game/state");
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<MetroHuntDbContext>();
+                db.Users.Remove(await db.Users.SingleAsync(u => u.Id == state!.Id));
+                await db.SaveChangesAsync();
+            }
+
+            var response = await client.GetAsync("/api/game/state");
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
         [Fact]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.Hubs;
@@ -87,6 +88,18 @@ builder.Services.AddAuthentication(options =>
                 context.Token = accessToken;
             }
             return Task.CompletedTask;
+        },
+
+        // A token stays cryptographically valid for 7 days, but its career may be gone
+        // (database reset, another database). Treat that as signed out, not as a 404.
+        OnTokenValidated = async context =>
+        {
+            var playerId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var db = context.HttpContext.RequestServices.GetRequiredService<MetroHuntDbContext>();
+            if (playerId == null || !await db.Users.AnyAsync(u => u.Id == playerId))
+            {
+                context.Fail("This career no longer exists.");
+            }
         }
     };
 });
