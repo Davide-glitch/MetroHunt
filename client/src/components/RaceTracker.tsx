@@ -55,7 +55,7 @@ export const RaceTracker: React.FC<RaceTrackerProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Track your progress toward $${(targetNetWorth / 1_000_000).toFixed(0)}M net worth.
+              Track your progress toward ${(targetNetWorth / 1_000_000).toFixed(0)}M net worth.
             </p>
           </div>
         </div>

@@ -475,7 +475,7 @@ export function App() {
         <RaceTracker
           targetNetWorth={targetNetWorth}
           players={soloLeaderboard}
-          currentPlayerId={user?.id || 'davide'}
+          currentPlayerId={user?.id}
           currentNetWorth={netWorth}
           currentPropertiesCount={ownedProperties.length}
           onSetTarget={handleSetTarget}
@@ -483,7 +483,7 @@ export function App() {
 
         {/* Financial Metrics Strip */}
         <FinancialMetrics
-          liquidBalance={user?.liquidBalance || 100_000}
+          liquidBalance={user?.liquidBalance ?? 0}
           netWorth={netWorth}
           monthlyCashflow={monthlyCashflow}
           centralBankRate={centralBankRate}
@@ -493,7 +493,7 @@ export function App() {
         {/* Portfolio Table */}
         <PortfolioTable
           properties={ownedProperties}
-          liquidBalance={user?.liquidBalance || 100_000}
+          liquidBalance={user?.liquidBalance ?? 0}
           onRenovate={handleRenovateProperty}
           isRenovating={isRenovating}
         />
@@ -501,7 +501,7 @@ export function App() {
         {/* Marketplace */}
         <Marketplace
           properties={marketProperties}
-          liquidBalance={user?.liquidBalance || 100_000}
+          liquidBalance={user?.liquidBalance ?? 0}
           currentUserId={user?.id}
           onBuyProperty={handleBuyProperty}
           onGenerateProperties={handleGenerateProperties}
