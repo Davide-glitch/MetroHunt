@@ -150,6 +150,8 @@ export function App() {
       return result;
     });
 
+  const closeLoan = useCallback(() => setIsLoanOpen(false), []);
+
   const handleGenerateListings = async () => {
     try {
       const { created } = await api.generateListings(6);
@@ -265,12 +267,16 @@ export function App() {
         turnsSurvived={player.turnsSurvived}
       />
 
-      <LoanModal
-        isOpen={isLoanOpen}
-        onClose={() => setIsLoanOpen(false)}
-        onTakeLoan={handleTakeLoan}
-        isTakingLoan={busy === 'loan'}
-      />
+      {isLoanOpen && (
+        <LoanModal
+          onClose={closeLoan}
+          onTakeLoan={handleTakeLoan}
+          isTakingLoan={busy === 'loan'}
+          availableCredit={player.availableCredit}
+          loanSlotsLeft={player.loanSlotsLeft}
+          annualRate={player.loanAnnualRate}
+        />
+      )}
 
       <VictoryModal
         victory={victory}
