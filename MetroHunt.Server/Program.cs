@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.Hubs;
@@ -7,6 +8,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+
+// Money is formatted into messages server-side; keep it "$1,234" regardless of the machine's locale.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,14 +30,20 @@ builder.Services.AddIdentity<PlayerUser, IdentityRole>(options =>
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireLowercase = false;
-    options.User.RequireUniqueEmail = true;
+    options.User.RequireUniqueEmail = false;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+ ";
 })
 .AddEntityFrameworkStores<MetroHuntDbContext>()
 .AddDefaultTokenProviders();
 
 // 3. JWT & External Authentication
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "MetroHuntSuperSecretKeyForDevelopmentJwtTokensOnly32CharsLong";
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+{
+    throw new InvalidOperationException("Jwt:Key must be configured and at least 32 characters long.");
+}
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -46,8 +57,10 @@ builder.Services.AddAuthentication(options =>
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-        ValidateIssuer = false,
-        ValidateAudience = false,
+        ValidateIssuer = true,
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidateAudience = true,
+        ValidAudience = builder.Configuration["Jwt:Audience"],
         ClockSkew = TimeSpan.Zero
     };
 
@@ -67,29 +80,13 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-// Optional Google OAuth if configured
-var googleClientId = builder.Configuration["Authentication:Google:ClientId"]?.Trim();
-var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]?.Trim();
-if (!string.IsNullOrWhiteSpace(googleClientId)
-    && googleClientId.Trim().EndsWith(".apps.googleusercontent.com", StringComparison.OrdinalIgnoreCase)
-    && !googleClientId.StartsWith("YOUR_")
-    && !string.IsNullOrWhiteSpace(googleClientSecret) && !googleClientSecret.StartsWith("YOUR_"))
-{
-    builder.Services.AddAuthentication().AddGoogle(googleOptions =>
-    {
-        googleOptions.ClientId = googleClientId;
-        googleOptions.ClientSecret = googleClientSecret!;
-    });
-}
-
 builder.Services.AddAuthorization();
 
 // 4. SignalR WebSockets
 builder.Services.AddSignalR();
 
-// 5. Simulation Engine & Email Services
+// 5. Simulation Engine
 builder.Services.AddScoped<ISimulationEngine, SimulationEngine>();
-builder.Services.AddScoped<IEmailSenderService, SmtpEmailSenderService>();
 
 // 6. Controllers & JSON Options
 builder.Services.AddControllers()
