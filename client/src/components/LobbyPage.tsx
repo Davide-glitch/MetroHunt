@@ -222,13 +222,13 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         </div>
       </main>
 
-      <InvestorAuthModal
-        isOpen={authModalMode !== null}
-        initialMode={authModalMode ?? 'signin'}
-        initialName=""
-        onClose={() => setAuthModalMode(null)}
-        onSuccess={(data, mode) => onAuthSuccess(data, mode, selectedTarget)}
-      />
+      {authModalMode && (
+        <InvestorAuthModal
+          initialMode={authModalMode}
+          onClose={() => setAuthModalMode(null)}
+          onSuccess={(data, mode) => onAuthSuccess(data, mode, selectedTarget)}
+        />
+      )}
     </div>
   );
 };
