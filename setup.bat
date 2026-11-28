@@ -1,108 +1,94 @@
 @echo off
 setlocal enabledelayedexpansion
+cd /d "%~dp0"
 
 echo ========================================================
-echo   Metro Hunt - First-Time Automated Setup Wizard
+echo   Metro Hunt - first-time setup
 echo ========================================================
 echo.
 
-:: 1. Check .NET SDK
-echo [1/4] Checking .NET SDK installation...
+rem 1. .NET SDK
+echo [1/4] Checking the .NET SDK...
 where dotnet >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] .NET SDK is not installed or not in your PATH.
-    echo Please download and install .NET 9 SDK from:
-    echo https://dotnet.microsoft.com/download/dotnet/9.0
-    echo.
+    echo [ERROR] The .NET SDK is not installed or not on PATH.
+    echo         Install the .NET 9 SDK: https://dotnet.microsoft.com/download/dotnet/9.0
     pause
     exit /b 1
 )
-for /f "tokens=*" %%v in ('dotnet --version') do set DOTNET_VER=%%v
-echo       Found .NET SDK version: !DOTNET_VER!
+for /f "tokens=*" %%v in ('dotnet --version') do set "DOTNET_VER=%%v"
+echo       .NET SDK !DOTNET_VER!
 echo.
 
-:: 2. Check Node.js and npm
-echo [2/4] Checking Node.js and npm installation...
+rem 2. Node.js and npm
+echo [2/4] Checking Node.js and npm...
 where node >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] Node.js is not installed or not in your PATH.
-    echo Please download and install Node.js (v18+) from:
-    echo https://nodejs.org/
-    echo.
+    echo [ERROR] Node.js is not installed or not on PATH.
+    echo         Install Node.js 20.19 or newer: https://nodejs.org/
     pause
     exit /b 1
 )
-for /f "tokens=*" %%v in ('node -v') do set NODE_VER=%%v
-for /f "tokens=*" %%v in ('npm -v') do set NPM_VER=%%v
-echo       Found Node.js !NODE_VER! and npm !NPM_VER!
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)"
+if errorlevel 1 (
+    for /f "tokens=*" %%v in ('node -v') do echo [ERROR] Node.js %%v is too old. Vite 8 needs Node.js 20.19 or newer.
+    pause
+    exit /b 1
+)
+for /f "tokens=*" %%v in ('node -v') do set "NODE_VER=%%v"
+for /f "tokens=*" %%v in ('npm -v') do set "NPM_VER=%%v"
+echo       Node.js !NODE_VER!, npm !NPM_VER!
 echo.
 
-:: 3. Database Container Check (Docker)
-echo [3/4] Checking Database Services...
+rem 3. Database
+echo [3/4] Preparing the database...
+set "START_ARGS="
 where docker >nul 2>&1
 if errorlevel 1 (
-    echo [WARNING] Docker not detected in PATH.
-    echo If you have a local SQL Server running on port 1433, Metro Hunt will connect to it.
-    echo Otherwise, please install Docker Desktop: https://www.docker.com/products/docker-desktop/
+    echo       Docker was not found, so SQL Server cannot be started for you.
+    echo       Metro Hunt will use a local SQLite file instead: start it with "start.bat sqlite".
+    echo       If you have your own SQL Server on port 1433, set ConnectionStrings__DefaultConnection.
+    set "START_ARGS=sqlite"
 ) else (
-    echo       Starting SQL Server 2022 container via Docker Compose...
     docker compose up -d
     if errorlevel 1 (
-        echo [WARNING] Could not start Docker container. Ensure Docker Desktop is running.
+        echo [WARNING] Could not start the SQL Server container. Is Docker Desktop running?
+        echo           You can still play with "start.bat sqlite".
+        set "START_ARGS=sqlite"
     ) else (
-        echo       SQL Server container is running on port 1433.
-        echo       Waiting 5 seconds for SQL Server initialization...
-        powershell -NoProfile -Command "Start-Sleep -Seconds 5" >nul 2>&1
+        echo       SQL Server is starting in Docker on port 1433. The API waits for it on first launch.
     )
 )
 echo.
 
-:: 4. Install Dependencies & Build
-echo [4/4] Restoring and installing project dependencies...
-
-echo       - Restoring .NET Backend dependencies...
-cd /d "%~dp0MetroHunt.Server"
-dotnet restore
+rem 4. Dependencies
+echo [4/4] Restoring and building...
+dotnet build MetroHunt.sln --configuration Debug
 if errorlevel 1 (
-    echo [ERROR] Failed to restore .NET packages.
-    cd /d "%~dp0"
+    echo [ERROR] The .NET build failed.
     pause
     exit /b 1
 )
 
-echo       - Building .NET Backend...
-dotnet build --no-restore
+pushd client
+call npm ci --no-audit --no-fund
 if errorlevel 1 (
-    echo [ERROR] Failed to compile .NET project.
-    cd /d "%~dp0"
+    popd
+    echo [ERROR] npm ci failed.
     pause
     exit /b 1
 )
-cd /d "%~dp0"
-
-echo       - Installing React Frontend npm packages...
-cd /d "%~dp0client"
-call npm install
-if errorlevel 1 (
-    echo [ERROR] Failed to install npm packages.
-    cd /d "%~dp0"
-    pause
-    exit /b 1
-)
-cd /d "%~dp0"
+popd
 
 echo.
 echo ========================================================
-echo   Setup Complete! Everything is ready.
-echo.
-echo   To launch Metro Hunt, run:
-echo     start.bat
+echo   Setup complete.
+echo   Start the game with:  start.bat !START_ARGS!
+echo   Run the tests with:   dotnet test MetroHunt.sln
 echo ========================================================
 echo.
 
-set /p RUN_NOW="Would you like to start Metro Hunt right now? (Y/N): "
-if /i "!RUN_NOW!"=="Y" (
-    call "%~dp0start.bat"
-)
+set /p RUN_NOW="Start Metro Hunt now? (Y/N): "
+if /i "!RUN_NOW!"=="Y" call "%~dp0start.bat" !START_ARGS!
 
 endlocal
