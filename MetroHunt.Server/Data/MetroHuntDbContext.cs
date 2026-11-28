@@ -45,6 +45,18 @@ namespace MetroHunt.Server.Data
                     entry.Entity.ConcurrencyStamp = Guid.NewGuid().ToString();
                 }
             }
+
+            // SQL Server generates ROWVERSION values itself; other providers (SQLite) need the app to.
+            if (!Database.IsSqlServer())
+            {
+                foreach (var entry in ChangeTracker.Entries<Property>())
+                {
+                    if (entry.State is EntityState.Added or EntityState.Modified)
+                    {
+                        entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
+                    }
+                }
+            }
         }
 
         protected override void OnModelCreating(ModelBuilder builder)
@@ -69,9 +81,13 @@ namespace MetroHunt.Server.Data
                 entity.Property(p => p.MonthlyRent)
                     .HasPrecision(18, 2);
 
-                // RowVersion optimistic concurrency token for SQL Server ROWVERSION column
-                entity.Property(p => p.RowVersion)
-                    .IsRowVersion();
+                // Optimistic concurrency token. On SQL Server it is a ROWVERSION column;
+                // SQLite has no such type, so there the value is set in SaveChanges.
+                var rowVersion = entity.Property(p => p.RowVersion).IsRowVersion();
+                if (!Database.IsSqlServer())
+                {
+                    rowVersion.ValueGeneratedNever();
+                }
 
                 entity.HasOne(p => p.Owner)
                     .WithMany(u => u.OwnedProperties)

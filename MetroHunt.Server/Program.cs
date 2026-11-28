@@ -17,12 +17,21 @@ CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Database Configuration (SQL Server)
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-
-builder.Services.AddDbContext<MetroHuntDbContext>(options =>
-    options.UseSqlServer(connectionString));
+// 1. Database: SQL Server by default, or a local SQLite file with Database:Provider=Sqlite.
+// Read lazily from the service provider so test hosts can override the settings.
+builder.Services.AddDbContext<MetroHuntDbContext>((services, options) =>
+{
+    var config = services.GetRequiredService<IConfiguration>();
+    if (string.Equals(config["Database:Provider"], "Sqlite", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseSqlite(config.GetConnectionString("Sqlite") ?? "Data Source=metrohunt.db");
+    }
+    else
+    {
+        options.UseSqlServer(config.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."));
+    }
+});
 
 // 2. Security & Identity
 builder.Services.AddIdentity<PlayerUser, IdentityRole>(options =>
@@ -164,3 +173,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 await app.RunAsync();
+
+/// <summary>Exposed so integration tests can host the app with WebApplicationFactory.</summary>
+public partial class Program;

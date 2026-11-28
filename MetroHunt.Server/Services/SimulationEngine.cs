@@ -112,9 +112,9 @@ namespace MetroHunt.Server.Services
         {
             var listings = await _context.Properties
                 .Where(p => p.OwnerId == null)
-                .OrderBy(p => p.Price)
                 .ToListAsync();
-            return listings.Select(ToDto).ToList();
+            // Sorted in memory: SQLite cannot ORDER BY decimal columns.
+            return listings.OrderBy(p => p.Price).ThenBy(p => p.Id).Select(ToDto).ToList();
         }
 
         public async Task<List<AuditLogDto>> GetAuditLogsAsync(string playerId)

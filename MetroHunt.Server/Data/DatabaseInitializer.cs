@@ -53,7 +53,7 @@ namespace MetroHunt.Server.Data
             {
                 logger.LogInformation("Created the Metro Hunt database.");
             }
-            else
+            else if (context.Database.IsSqlServer())
             {
                 foreach (var sql in LegacyUpgrades)
                 {
@@ -61,6 +61,11 @@ namespace MetroHunt.Server.Data
                 }
             }
 
+            await SeedListingsAsync(services, context, logger);
+        }
+
+        private static async Task SeedListingsAsync(IServiceProvider services, MetroHuntDbContext context, ILogger logger)
+        {
             int openListings = await context.Properties.CountAsync(p => p.OwnerId == null);
             if (openListings < GameRules.MinOpenListings)
             {
