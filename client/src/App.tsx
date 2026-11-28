@@ -6,7 +6,7 @@ import { FinancialMetrics } from './components/FinancialMetrics';
 import { PortfolioTable } from './components/PortfolioTable';
 import type { OwnedProperty } from './components/PortfolioTable';
 import { Marketplace } from './components/Marketplace';
-import type { MarketProperty } from './components/Marketplace';
+import type { Property } from './lib/types';
 import { LoanModal } from './components/LoanModal';
 import { VictoryModal } from './components/VictoryModal';
 import type { VictoryData } from './components/VictoryModal';
@@ -29,7 +29,7 @@ export function App() {
   const [centralBankRate] = useState<number>(0.05);
   const [targetNetWorth, setTargetNetWorth] = useState<number>(10_000_000);
   const [ownedProperties, setOwnedProperties] = useState<OwnedProperty[]>([]);
-  const [marketProperties, setMarketProperties] = useState<MarketProperty[]>([]);
+  const [marketProperties, setMarketProperties] = useState<Property[]>([]);
   
   // UI Modals & Actions
   const [isLoanOpen, setIsLoanOpen] = useState<boolean>(false);
@@ -500,11 +500,10 @@ export function App() {
 
         {/* Marketplace */}
         <Marketplace
-          properties={marketProperties}
+          listings={marketProperties}
           liquidBalance={user?.liquidBalance ?? 0}
-          currentUserId={user?.id}
           onBuyProperty={handleBuyProperty}
-          onGenerateProperties={handleGenerateProperties}
+          onGenerateListings={handleGenerateProperties}
           isBuying={isBuying}
         />
 
