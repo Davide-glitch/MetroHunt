@@ -225,10 +225,12 @@ export function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <MarketCycleTimer
-          currentTurn={player.turnsSurvived}
-          onAdvanceTurn={handleAdvanceTurn}
+          key={player.turnsSurvived}
+          turn={player.turnsSurvived}
+          onAdvance={handleAdvanceTurn}
           isAdvancing={busy === 'advance'}
-          centralBankRate={player.loanAnnualRate}
+          paused={isLoanOpen || isWorkDealOpen || victory !== null}
+          events={player.activeEvents}
         />
 
         <GoalTracker
