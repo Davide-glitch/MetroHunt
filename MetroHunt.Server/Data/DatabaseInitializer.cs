@@ -45,11 +45,14 @@ namespace MetroHunt.Server.Data
             """
         };
 
+        /// <summary>How long to keep retrying while the database server is still starting (e.g. a fresh Docker container).</summary>
+        public static TimeSpan StartupTimeout { get; set; } = TimeSpan.FromSeconds(90);
+
         public static async Task InitializeAsync(IServiceProvider services, ILogger logger)
         {
             var context = services.GetRequiredService<MetroHuntDbContext>();
 
-            if (await context.Database.EnsureCreatedAsync())
+            if (await EnsureCreatedWithRetryAsync(context, logger))
             {
                 logger.LogInformation("Created the Metro Hunt database.");
             }
@@ -63,6 +66,27 @@ namespace MetroHunt.Server.Data
 
             await SeedListingsAsync(services, context, logger);
         }
+
+        private static async Task<bool> EnsureCreatedWithRetryAsync(MetroHuntDbContext context, ILogger logger)
+        {
+            var deadline = DateTime.UtcNow + StartupTimeout;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await context.Database.EnsureCreatedAsync();
+                }
+                catch (Exception ex) when (DateTime.UtcNow < deadline && IsConnectionFailure(ex))
+                {
+                    logger.LogWarning("Database not reachable yet (attempt {Attempt}): {Reason}. Retrying in 3 seconds...",
+                        attempt, ex.GetBaseException().Message.TrimEnd('.'));
+                    await Task.Delay(TimeSpan.FromSeconds(3));
+                }
+            }
+        }
+
+        private static bool IsConnectionFailure(Exception ex) =>
+            ex is Microsoft.Data.SqlClient.SqlException || ex.GetBaseException() is System.Net.Sockets.SocketException;
 
         private static async Task SeedListingsAsync(IServiceProvider services, MetroHuntDbContext context, ILogger logger)
         {
