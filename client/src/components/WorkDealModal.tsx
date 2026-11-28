@@ -8,8 +8,10 @@ import {
   Building, 
   Landmark,
   ArrowRight,
-  TrendingUp
+  TrendingUp,
+  AlertCircle
 } from 'lucide-react';
+import { formatMoney } from '../lib/format';
 
 interface WorkDealModalProps {
   isOpen: boolean;
@@ -81,6 +83,7 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
   const [remainingTime, setRemainingTime] = useState<number>(0);
   const [completedResult, setCompletedResult] = useState<{ amount: number; title: string } | null>(null);
   const [statusText, setStatusText] = useState<string>('');
+  const [errorText, setErrorText] = useState<string | null>(null);
   const intervalRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -98,6 +101,7 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
     setProgress(0);
     setRemainingTime(contract.durationSeconds);
     setCompletedResult(null);
+    setErrorText(null);
 
     const steps = [
       'Originating off-market sellers...',
@@ -133,9 +137,11 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
               amount: res.earnedAmount,
               title: res.dealTitle || contract.title
             });
+          } else {
+            setErrorText(res.message || 'The deal fell through. Try again.');
           }
-        } catch (err) {
-          console.error(err);
+        } catch {
+          setErrorText('The deal fell through. Try again.');
         } finally {
           setActiveTier(null);
         }
@@ -163,6 +169,8 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close"
             onClick={() => {
               if (!activeTier) onClose();
             }}
@@ -177,6 +185,13 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
 
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-4">
+          {errorText && (
+            <div className="bg-rose-950/30 border border-rose-500/40 rounded-2xl p-4 flex items-center gap-3 text-xs text-rose-200">
+              <AlertCircle size={18} className="text-rose-400 shrink-0" />
+              <span>{errorText}</span>
+            </div>
+          )}
+
           {/* Recent Payout Banner */}
           {completedResult && (
             <div className="bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between animate-in zoom-in-95 duration-300">
@@ -191,7 +206,7 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
               </div>
               <div className="text-right">
                 <div className="text-base font-extrabold text-emerald-400 font-mono">
-                  +${completedResult.amount.toLocaleString()}
+                  +{formatMoney(completedResult.amount)}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono">Reserves Credited</div>
               </div>
@@ -259,7 +274,7 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
 
                     <div className="text-right shrink-0">
                       <div className="text-xs font-mono font-bold text-emerald-400">
-                        ${contract.expectedMin.toLocaleString()} - ${contract.expectedMax.toLocaleString()}
+                        {formatMoney(contract.expectedMin)} - {formatMoney(contract.expectedMax)}
                       </div>
                       <div className="text-[10px] font-mono text-slate-500 mt-0.5">Estimated Commission</div>
                     </div>
@@ -268,10 +283,11 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
                   <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between">
                     <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
                       <TrendingUp size={12} className="text-emerald-400" />
-                      <span>Experience Bonus: +${(Math.min(35000, turnsSurvived * 800)).toLocaleString()}</span>
+                      <span>Experience bonus: +{formatMoney(Math.min(35000, turnsSurvived * 800))}</span>
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => startDeal(contract)}
                       disabled={activeTier !== null}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
@@ -303,7 +319,7 @@ export const WorkDealModal: React.FC<WorkDealModalProps> = ({
 
         {/* Footer */}
         <div className="p-4 bg-slate-950 border-t border-slate-800 text-center text-xs font-mono text-slate-500">
-          Active brokerage commissions scale with turns survived and market economic cycles.
+          Each completed market cycle adds $800 to every deal (up to $35,000). One deal at a time.
         </div>
       </div>
     </div>
