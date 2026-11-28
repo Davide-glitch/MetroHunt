@@ -1,9 +1,7 @@
-using MetroHunt.Server.Data;
-using MetroHunt.Server.Services;
 using MetroHunt.Server.Infrastructure;
+using MetroHunt.Server.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace MetroHunt.Server.Controllers
 {
@@ -13,70 +11,48 @@ namespace MetroHunt.Server.Controllers
     public class GameController : ControllerBase
     {
         private readonly ISimulationEngine _engine;
-        private readonly MetroHuntDbContext _context;
 
-        public GameController(ISimulationEngine engine, MetroHuntDbContext context)
+        public GameController(ISimulationEngine engine)
         {
             _engine = engine;
-            _context = context;
+        }
+
+        /// <summary>The signed-in player's balance, holdings, loans, goal and active events.</summary>
+        [HttpGet("state")]
+        public async Task<IActionResult> GetState()
+        {
+            var state = await _engine.GetPlayerStateAsync(User.GetPlayerId());
+            return state == null ? NotFound() : Ok(state);
         }
 
         [HttpPost("advance-turn")]
         public async Task<IActionResult> AdvanceTurn()
         {
-            string playerId = User.GetPlayerId();
-
-            var result = await _engine.AdvanceTurnAsync(playerId);
-            return Ok(result);
+            var result = await _engine.AdvanceTurnAsync(User.GetPlayerId());
+            return result == null ? NotFound() : Ok(result);
         }
 
         [HttpPost("work")]
         public async Task<IActionResult> WorkDeal([FromQuery] string tier = "quick")
         {
-            string playerId = User.GetPlayerId();
-
-            var result = await _engine.WorkDealAsync(playerId, tier);
-            if (!result.Success)
-            {
-                return BadRequest(result);
-            }
-
-            return Ok(result);
-        }
-
-        [HttpGet("session")]
-        public async Task<IActionResult> GetSession()
-        {
-            var session = await _engine.GetOrCreateActiveSessionAsync();
-            return Ok(session);
+            var result = await _engine.WorkDealAsync(User.GetPlayerId(), tier);
+            return result.Success ? Ok(result) : BadRequest(result);
         }
 
         [HttpPost("target")]
         public async Task<IActionResult> SetTarget([FromQuery] decimal target)
         {
-            if (target <= 100_000m) return BadRequest("Target must be greater than $100,000.");
-
-            var session = await _engine.GetOrCreateActiveSessionAsync();
-            session.TargetNetWorth = target;
-            await _context.SaveChangesAsync();
-
-            return Ok(new { Message = $"Winning Net Worth target updated to ${target:N0}.", TargetNetWorth = session.TargetNetWorth });
+            var state = await _engine.SetTargetAsync(User.GetPlayerId(), target);
+            return state == null ? NotFound() : Ok(state);
         }
 
-        [HttpPost("reset")]
-        public async Task<IActionResult> ResetGame()
-        {
-            await _engine.ResetGameAsync();
-            return Ok(new { Message = "Game reset to initial state successfully." });
-        }
-
+        /// <summary>Gives the player's holdings back to the market and restarts their career at turn 0.</summary>
         [HttpPost("abandon")]
-        public async Task<IActionResult> AbandonMatch()
+        public async Task<IActionResult> AbandonCareer()
         {
-            string playerId = User.GetPlayerId();
-
-            await _engine.AbandonMatchAsync(playerId);
-            return Ok(new { Message = "Match abandoned successfully. Portfolio returned to market." });
+            return await _engine.AbandonCareerAsync(User.GetPlayerId())
+                ? Ok(new { Message = "Career restarted. Your holdings went back to the market." })
+                : NotFound();
         }
     }
 }

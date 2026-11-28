@@ -131,58 +131,19 @@ app.MapGet("/api/health", async (MetroHuntDbContext db) =>
     Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync() ? "ok" : "unreachable" }));
 app.MapControllers();
 
-// 9. Startup Seeding & Database Verification
+// 9. Create / upgrade the database and seed listings
 using (var scope = app.Services.CreateScope())
 {
-    var services = scope.ServiceProvider;
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     try
     {
-        var context = services.GetRequiredService<MetroHuntDbContext>();
-        context.Database.EnsureCreated();
-
-        // Ensure AuditLogs table exists if database was created prior to AuditLog model addition
-        try
-        {
-            context.Database.ExecuteSqlRaw(@"
-                IF OBJECT_ID('AuditLogs', 'U') IS NULL
-                CREATE TABLE AuditLogs (
-                    Id INT IDENTITY(1,1) PRIMARY KEY,
-                    PlayerUserId NVARCHAR(450) NOT NULL,
-                    PropertyId INT NULL,
-                    ActionType INT NOT NULL,
-                    Description NVARCHAR(250) NOT NULL,
-                    Amount DECIMAL(18,2) NOT NULL,
-                    PostBalance DECIMAL(18,2) NOT NULL,
-                    TurnNumber INT NOT NULL,
-                    Timestamp DATETIME2 NOT NULL
-                );");
-        }
-        catch { }
-
-        // Ensure active game session exists
-        if (!context.GameSessions.Any())
-        {
-            context.GameSessions.Add(new GameSession
-            {
-                TargetNetWorth = 100_000_000.00m, // Target: $100M for demo
-                CurrentRound = 1,
-                IsCompleted = false
-            });
-            context.SaveChanges();
-        }
-
-        // Seed initial market properties if empty
-        if (!context.Properties.Any())
-        {
-            var engine = services.GetRequiredService<ISimulationEngine>();
-            engine.GenerateProceduralPropertiesAsync(8).GetAwaiter().GetResult();
-        }
+        await DatabaseInitializer.InitializeAsync(scope.ServiceProvider, logger);
     }
     catch (Exception ex)
     {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "An error occurred while creating or seeding the SQL Server database.");
+        logger.LogCritical(ex, "Could not reach or prepare the SQL Server database. Check ConnectionStrings:DefaultConnection.");
+        throw;
     }
 }
 
-app.Run();
+await app.RunAsync();

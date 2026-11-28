@@ -14,7 +14,6 @@ namespace MetroHunt.Server.Data
         public DbSet<Property> Properties => Set<Property>();
         public DbSet<Loan> Loans => Set<Loan>();
         public DbSet<MarketEvent> MarketEvents => Set<MarketEvent>();
-        public DbSet<GameSession> GameSessions => Set<GameSession>();
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
         protected override void OnModelCreating(ModelBuilder builder)
@@ -25,6 +24,9 @@ namespace MetroHunt.Server.Data
             builder.Entity<PlayerUser>(entity =>
             {
                 entity.Property(u => u.LiquidBalance)
+                    .HasPrecision(18, 2);
+
+                entity.Property(u => u.TargetNetWorth)
                     .HasPrecision(18, 2);
             });
 
@@ -70,15 +72,11 @@ namespace MetroHunt.Server.Data
             {
                 entity.Property(e => e.Multiplier)
                     .HasPrecision(5, 4);
-            });
 
-            builder.Entity<GameSession>(entity =>
-            {
-                entity.Property(s => s.TargetNetWorth)
-                    .HasPrecision(18, 2);
-
-                entity.Property(s => s.WinningNetWorth)
-                    .HasPrecision(18, 2);
+                entity.HasOne(e => e.PlayerUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.PlayerUserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             builder.Entity<AuditLog>(entity =>

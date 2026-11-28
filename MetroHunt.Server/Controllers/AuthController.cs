@@ -4,7 +4,6 @@ using System.Text;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.DTOs;
 using MetroHunt.Server.Models;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -133,57 +132,6 @@ namespace MetroHunt.Server.Controllers
             }
 
             return Ok(Success(user, $"Welcome back, {user.UserName}! Your portfolio is loaded."));
-        }
-
-        [Authorize]
-        [HttpGet("me")]
-        public async Task<IActionResult> GetCurrentUser()
-        {
-            string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Unauthorized(new { Message = "No active authentication session. Please sign in." });
-            }
-
-            var player = await _userManager.Users
-                .Include(u => u.OwnedProperties)
-                .Include(u => u.ActiveLoans)
-                .FirstOrDefaultAsync(u => u.Id == userId);
-
-            if (player == null) return NotFound();
-
-            decimal portfolioVal = player.OwnedProperties.Sum(p => p.Price);
-            decimal debtVal = player.ActiveLoans.Sum(l => l.RemainingBalance);
-
-            return Ok(new
-            {
-                player.Id,
-                player.UserName,
-                player.LiquidBalance,
-                player.TurnsSurvived,
-                PortfolioValue = portfolioVal,
-                TotalDebt = debtVal,
-                NetWorth = player.LiquidBalance + portfolioVal - debtVal,
-                OwnedProperties = player.OwnedProperties.Select(p => new
-                {
-                    p.Id,
-                    p.Title,
-                    p.District,
-                    p.Type,
-                    p.Price,
-                    p.MonthlyRent,
-                    p.Condition,
-                    p.IsOccupied
-                }),
-                ActiveLoans = player.ActiveLoans.Select(l => new
-                {
-                    l.Id,
-                    l.Principal,
-                    l.InterestRate,
-                    l.RemainingBalance,
-                    l.MonthlyPayment
-                })
-            });
         }
 
         private static string? ValidateName(string? name)

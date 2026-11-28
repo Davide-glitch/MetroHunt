@@ -61,7 +61,7 @@ export function App() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/auth/me', { headers });
+      const res = await fetch('/api/game/state', { headers });
       if (res.ok) {
         const data = await res.json();
         setUser({
@@ -71,6 +71,7 @@ export function App() {
           liquidBalance: data.liquidBalance
         });
         setNetWorth(data.netWorth);
+        setTargetNetWorth(data.targetNetWorth);
         setTurnsSurvived(data.turnsSurvived);
         setOwnedProperties(data.ownedProperties || []);
 
@@ -102,35 +103,12 @@ export function App() {
     }
   };
 
-  // Fetch Session Configuration
-  const fetchSession = async () => {
-    try {
-      const res = await fetch('/api/game/session', { headers: { Authorization: `Bearer ${token}` } });
-      if (res.ok) {
-        const data = await res.json();
-        setTargetNetWorth(data.targetNetWorth || 10_000_000);
-        if (data.isCompleted) {
-          setVictoryData({
-            winnerId: data.winnerId,
-            winnerName: data.winnerName,
-            finalNetWorth: data.winningNetWorth,
-            target: data.targetNetWorth,
-            totalTurns: data.currentRound
-          });
-        }
-      }
-    } catch (err) {
-      console.warn('Failed to fetch session: ', err);
-    }
-  };
-
   // Initialize data on mount
   useEffect(() => {
     const init = async () => {
       if (token) {
         await fetchUserData();
         await fetchMarketProperties();
-        await fetchSession();
       }
     };
     init();
@@ -402,10 +380,10 @@ export function App() {
   // Reset Game State
   const handleResetGame = async () => {
     try {
-      const res = await fetch('/api/game/reset', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch('/api/game/abandon', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         setVictoryData(null);
-        showToast('All portfolios, loans, and turns reset to initial state.');
+        showToast('Career restarted with $100,000.');
         fetchUserData();
         fetchMarketProperties();
       }
