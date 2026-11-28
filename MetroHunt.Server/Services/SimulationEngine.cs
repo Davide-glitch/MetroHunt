@@ -17,19 +17,19 @@ namespace MetroHunt.Server.Services
 
         private static readonly Dictionary<string, WorkTier> WorkTiers = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["quick"] = new(5_000, 12_000, new[]
+            ["quick"] = new(5_000, 12_000, TimeSpan.FromSeconds(3), new[]
             {
                 "Wholesale Contract Assignment Fee",
                 "Off-Market Architectural Consulting",
                 "Luxury Staging Commission"
             }),
-            ["syndicate"] = new(18_000, 38_000, new[]
+            ["syndicate"] = new(18_000, 38_000, TimeSpan.FromSeconds(6), new[]
             {
                 "Commercial Retail Syndicate Brokerage Fee",
                 "High-Yield Mezzanine Financing Fee",
                 "Municipal Zoning Re-Classification Contract"
             }),
-            ["institutional"] = new(55_000, 125_000, new[]
+            ["institutional"] = new(55_000, 125_000, TimeSpan.FromSeconds(12), new[]
             {
                 "Institutional REIT Portfolio M&A Advisory",
                 "Downtown Skyline Land Assembly Commission",
@@ -39,18 +39,20 @@ namespace MetroHunt.Server.Services
 
         private readonly MetroHuntDbContext _context;
         private readonly ILogger<SimulationEngine> _logger;
+        private readonly WorkDealThrottle _workThrottle;
         private readonly Random _random;
 
-        public SimulationEngine(MetroHuntDbContext context, ILogger<SimulationEngine> logger)
-            : this(context, logger, Random.Shared)
+        public SimulationEngine(MetroHuntDbContext context, ILogger<SimulationEngine> logger, WorkDealThrottle workThrottle)
+            : this(context, logger, workThrottle, Random.Shared)
         {
         }
 
         /// <summary>Lets tests pass a seeded <see cref="Random"/>.</summary>
-        public SimulationEngine(MetroHuntDbContext context, ILogger<SimulationEngine> logger, Random random)
+        public SimulationEngine(MetroHuntDbContext context, ILogger<SimulationEngine> logger, WorkDealThrottle workThrottle, Random random)
         {
             _context = context;
             _logger = logger;
+            _workThrottle = workThrottle;
             _random = random;
         }
 
@@ -425,6 +427,12 @@ namespace MetroHunt.Server.Services
             var player = await LoadPlayerAsync(playerId);
             if (player == null) return new WorkDealResult { Message = "Player not found." };
 
+            var wait = _workThrottle.TryClaim(playerId, work.Length);
+            if (wait > TimeSpan.Zero)
+            {
+                return new WorkDealResult { Message = $"You are still closing your last deal. Try again in {Math.Ceiling(wait.TotalSeconds):0}s." };
+            }
+
             string title = work.Titles[_random.Next(work.Titles.Length)];
             decimal experienceBonus = Math.Min(35_000m, player.TurnsSurvived * 800m);
             decimal earned = _random.Next(work.MinReward, work.MaxReward) + experienceBonus;
@@ -447,6 +455,7 @@ namespace MetroHunt.Server.Services
 
         public async Task<TakeLoanResult> TakeLoanAsync(string playerId, decimal principal)
         {
+            principal = Math.Round(principal, 0);
             if (principal <= 0)
             {
                 return new TakeLoanResult { Message = "Choose a loan amount above $0." };
@@ -458,6 +467,16 @@ namespace MetroHunt.Server.Services
             if (player.ActiveLoans.Count >= GameRules.MaxConcurrentLoans)
             {
                 return new TakeLoanResult { Message = $"You already have {GameRules.MaxConcurrentLoans} loans. Repay one first." };
+            }
+
+            decimal availableCredit = GameRules.CreditLimit(NetWorth(player)) - TotalDebt(player);
+            if (principal > availableCredit)
+            {
+                return new TakeLoanResult
+                {
+                    Message = $"The bank lends up to {GameRules.CreditLimitMultiplier:0}x your net worth. " +
+                              $"You can borrow at most ${Math.Max(0m, availableCredit):N0} right now."
+                };
             }
 
             var loan = new Loan
@@ -518,6 +537,7 @@ namespace MetroHunt.Server.Services
             player.GoalReachedAtTurn = null;
 
             await _context.SaveChangesAsync();
+            _workThrottle.Forget(playerId);
             return true;
         }
 
@@ -609,6 +629,6 @@ namespace MetroHunt.Server.Services
             RowVersion = Convert.ToBase64String(p.RowVersion)
         };
 
-        private sealed record WorkTier(int MinReward, int MaxReward, string[] Titles);
+        private sealed record WorkTier(int MinReward, int MaxReward, TimeSpan Length, string[] Titles);
     }
 }

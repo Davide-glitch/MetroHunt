@@ -86,6 +86,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddSignalR();
 
 // 5. Simulation Engine
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<WorkDealThrottle>();
 builder.Services.AddScoped<ISimulationEngine, SimulationEngine>();
 
 // 6. Controllers & JSON Options
