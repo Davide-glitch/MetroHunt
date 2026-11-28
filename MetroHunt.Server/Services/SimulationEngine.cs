@@ -285,7 +285,7 @@ namespace MetroHunt.Server.Services
             decimal cashForDebt = Math.Max(0m, player.LiquidBalance + rentCollected - maintenancePaid);
             decimal loanPaymentsPaid = 0m;
             int missedPayments = 0;
-            foreach (var loan in player.ActiveLoans.ToList())
+            foreach (var loan in player.ActiveLoans.OrderBy(l => l.Id).ToList()) // oldest loan first
             {
                 decimal interestDue = Math.Round(loan.RemainingBalance * GameRules.LoanAnnualRate / 12m, 2);
                 decimal amountDue = Math.Min(loan.MonthlyPayment, loan.RemainingBalance + interestDue);
