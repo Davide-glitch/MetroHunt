@@ -1,100 +1,88 @@
 import React from 'react';
-import { DollarSign, TrendingUp, Landmark, ArrowUpRight } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, DollarSign, Landmark, TrendingUp } from 'lucide-react';
+import { formatMoney, formatPercent, formatSignedMoney } from '../lib/format';
+import { ANNUAL_MAINTENANCE_RATE, VACANCY_ALLOWANCE } from '../lib/gameConfig';
+import type { PlayerState } from '../lib/types';
 
 interface FinancialMetricsProps {
-  liquidBalance: number;
-  netWorth: number;
-  monthlyCashflow: number;
-  centralBankRate: number;
-  turnsSurvived: number;
+  player: PlayerState;
 }
 
-export const FinancialMetrics: React.FC<FinancialMetricsProps> = ({
-  liquidBalance,
-  netWorth,
-  monthlyCashflow,
-  centralBankRate,
-  turnsSurvived
-}) => {
+interface MetricCardProps {
+  label: string;
+  value: React.ReactNode;
+  detail: React.ReactNode;
+  icon: React.ReactNode;
+  tone: 'emerald' | 'blue' | 'rose' | 'amber';
+}
+
+const TONES: Record<MetricCardProps['tone'], string> = {
+  emerald: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
+  blue: 'bg-blue-500/10 border-blue-500/20 text-blue-400',
+  rose: 'bg-rose-500/10 border-rose-500/20 text-rose-400',
+  amber: 'bg-amber-500/10 border-amber-500/20 text-amber-400',
+};
+
+const MetricCard: React.FC<MetricCardProps> = ({ label, value, detail, icon, tone }) => (
+  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+    <div className="flex justify-between items-start mb-2">
+      <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">{label}</span>
+      <div className={`p-2 rounded-xl border ${TONES[tone]}`}>{icon}</div>
+    </div>
+    <div className="text-2xl font-bold font-mono tracking-tight">{value}</div>
+    <div className="text-xs text-slate-500 mt-2">{detail}</div>
+  </div>
+);
+
+/**
+ * Expected cash flow for the next cycle, using the same rules as the server:
+ * rent after the vacancy allowance, less upkeep, less loan instalments.
+ */
+function expectedMonthlyCashflow(player: PlayerState): { operating: number; afterDebt: number } {
+  const operating = player.ownedProperties.reduce(
+    (sum, p) => sum + p.monthlyRent * (1 - VACANCY_ALLOWANCE) - (p.price * ANNUAL_MAINTENANCE_RATE) / 12,
+    0,
+  );
+  return { operating, afterDebt: operating - player.monthlyDebtService };
+}
+
+export const FinancialMetrics: React.FC<FinancialMetricsProps> = ({ player }) => {
+  const { operating, afterDebt } = expectedMonthlyCashflow(player);
+  const positive = afterDebt >= 0;
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      {/* Liquid Cash */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-        <div className="flex justify-between items-start mb-2">
-          <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-            Liquid Reserves
-          </span>
-          <div className="p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400">
-            <DollarSign size={18} />
-          </div>
-        </div>
-        <div className="text-2xl font-bold font-mono text-emerald-400 tracking-tight">
-          ${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-        </div>
-        <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-          <span>Available for acquisitions</span>
-        </div>
-      </div>
+      <MetricCard
+        label="Cash"
+        tone="emerald"
+        icon={<DollarSign size={18} />}
+        value={<span className="text-emerald-400">{formatMoney(player.liquidBalance)}</span>}
+        detail="Available for purchases and renovations"
+      />
 
-      {/* Net Worth */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-        <div className="flex justify-between items-start mb-2">
-          <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-            Total Net Worth
-          </span>
-          <div className="p-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-400">
-            <TrendingUp size={18} />
-          </div>
-        </div>
-        <div className="text-2xl font-bold font-mono text-slate-100 tracking-tight">
-          ${netWorth.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-        </div>
-        <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-          <span>Cash + Equity − Debt</span>
-        </div>
-      </div>
+      <MetricCard
+        label="Net worth"
+        tone="blue"
+        icon={<TrendingUp size={18} />}
+        value={<span className="text-slate-100">{formatMoney(player.netWorth)}</span>}
+        detail={`${formatMoney(player.portfolioValue)} in property − ${formatMoney(player.totalDebt)} debt`}
+      />
 
-      {/* Monthly Cashflow */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-        <div className="flex justify-between items-start mb-2">
-          <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-            Operating Cash Flow Estimate
-          </span>
-          <div className={`p-2 rounded-xl border ${
-            monthlyCashflow >= 0
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-              : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-          }`}>
-            <ArrowUpRight size={18} className={monthlyCashflow < 0 ? 'rotate-90 text-rose-400' : ''} />
-          </div>
-        </div>
-        <div className={`text-2xl font-bold font-mono tracking-tight ${
-          monthlyCashflow >= 0 ? 'text-emerald-400' : 'text-rose-400'
-        }`}>
-          {monthlyCashflow >= 0 ? '+' : ''}${monthlyCashflow.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/mo
-        </div>
-        <div className="text-xs text-slate-500 mt-2">
-          Rent after vacancy reserve, less upkeep; before loan payments
-        </div>
-      </div>
+      <MetricCard
+        label="Cash flow / cycle"
+        tone={positive ? 'emerald' : 'rose'}
+        icon={positive ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}
+        value={<span className={positive ? 'text-emerald-400' : 'text-rose-400'}>{formatSignedMoney(afterDebt)}</span>}
+        detail={`${formatSignedMoney(operating)} from rent after vacancy & upkeep, ${formatMoney(player.monthlyDebtService)} to loans`}
+      />
 
-      {/* Monetary Policy */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-        <div className="flex justify-between items-start mb-2">
-          <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-            Reference Rate
-          </span>
-          <div className="p-2 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-400">
-            <Landmark size={18} />
-          </div>
-        </div>
-        <div className="text-2xl font-bold font-mono text-slate-100 tracking-tight">
-          {(centralBankRate * 100).toFixed(1)}% <span className="text-sm font-normal text-slate-400">fixed</span>
-        </div>
-        <div className="text-xs text-slate-500 mt-2">
-          Cycle {turnsSurvived} · reference only
-        </div>
-      </div>
+      <MetricCard
+        label="Debt"
+        tone="amber"
+        icon={<Landmark size={18} />}
+        value={<span className="text-slate-100">{formatMoney(player.totalDebt)}</span>}
+        detail={`${formatMoney(player.availableCredit)} credit left · ${formatPercent(player.loanAnnualRate)} APR · ${player.loanSlotsLeft} loan slot${player.loanSlotsLeft === 1 ? '' : 's'} free`}
+      />
     </div>
   );
 };

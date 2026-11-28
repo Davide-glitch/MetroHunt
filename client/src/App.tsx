@@ -14,7 +14,7 @@ import { Toast } from './components/Toast';
 import { useToast } from './hooks/useToast';
 import { api, ApiError, tokenStore } from './lib/api';
 import { formatSignedMoney } from './lib/format';
-import { ANNUAL_MAINTENANCE_RATE, DEFAULT_GOAL, VACANCY_ALLOWANCE } from './lib/gameConfig';
+import { DEFAULT_GOAL } from './lib/gameConfig';
 import type { AuthResponse, PlayerState, Property, WorkTier } from './lib/types';
 
 type View = 'lobby' | 'game';
@@ -207,12 +207,6 @@ export function App() {
     );
   }
 
-  // Rent after the vacancy allowance, less upkeep; loan payments are shown separately.
-  const monthlyCashflow = player.ownedProperties.reduce(
-    (sum, p) => sum + p.monthlyRent * (1 - VACANCY_ALLOWANCE) - (p.price * ANNUAL_MAINTENANCE_RATE) / 12,
-    0,
-  );
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
       <Navbar
@@ -244,13 +238,7 @@ export function App() {
           onSetTarget={handleSetTarget}
         />
 
-        <FinancialMetrics
-          liquidBalance={player.liquidBalance}
-          netWorth={player.netWorth}
-          monthlyCashflow={monthlyCashflow}
-          centralBankRate={player.loanAnnualRate}
-          turnsSurvived={player.turnsSurvived}
-        />
+        <FinancialMetrics player={player} />
 
         <PortfolioTable
           properties={player.ownedProperties}
