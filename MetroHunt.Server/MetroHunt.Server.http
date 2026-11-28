@@ -1,6 +1,53 @@
-@MetroHunt.Server_HostAddress = http://localhost:5085
+# Requests for the VS Code REST Client / Visual Studio .http runner.
+# Run "register" (or "login") first, then paste its token below.
+@host = http://localhost:5000
+@token = paste-token-here
 
-GET {{MetroHunt.Server_HostAddress}}/weatherforecast/
-Accept: application/json
+### Health
+GET {{host}}/api/health
 
-###
+### Register a new career
+POST {{host}}/api/auth/register-investor
+Content-Type: application/json
+
+{ "userName": "demo", "password": "demo1" }
+
+### Sign in
+POST {{host}}/api/auth/login-investor
+Content-Type: application/json
+
+{ "userName": "demo", "password": "demo1" }
+
+### Player state
+GET {{host}}/api/game/state
+Authorization: Bearer {{token}}
+
+### Open listings
+GET {{host}}/api/market/properties
+Authorization: Bearer {{token}}
+
+### Buy listing 1
+POST {{host}}/api/market/buy/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Advance one market cycle
+POST {{host}}/api/game/advance-turn
+Authorization: Bearer {{token}}
+
+### Work a quick deal
+POST {{host}}/api/game/work?tier=quick
+Authorization: Bearer {{token}}
+
+### Borrow $50,000
+POST {{host}}/api/market/loan
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "principal": 50000 }
+
+### Ledger
+GET {{host}}/api/market/audit-logs
+Authorization: Bearer {{token}}
