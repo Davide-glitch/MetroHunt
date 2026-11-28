@@ -1,12 +1,14 @@
-using System.Security.Claims;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.Services;
+using MetroHunt.Server.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace MetroHunt.Server.Controllers
 {
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class GameController : ControllerBase
     {
@@ -22,13 +24,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("advance-turn")]
         public async Task<IActionResult> AdvanceTurn()
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             var result = await _engine.AdvanceTurnAsync(playerId);
             return Ok(result);
@@ -37,13 +33,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("work")]
         public async Task<IActionResult> WorkDeal([FromQuery] string tier = "quick")
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             var result = await _engine.WorkDealAsync(playerId, tier);
             if (!result.Success)
@@ -83,13 +73,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("abandon")]
         public async Task<IActionResult> AbandonMatch()
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             await _engine.AbandonMatchAsync(playerId);
             return Ok(new { Message = "Match abandoned successfully. Portfolio returned to market." });

@@ -92,7 +92,7 @@ export function App() {
   // Fetch Market Properties
   const fetchMarketProperties = async () => {
     try {
-      const res = await fetch('/api/market/properties');
+      const res = await fetch('/api/market/properties', { headers: { Authorization: `Bearer ${localStorage.getItem('metrohunt_token')}` } });
       if (res.ok) {
         const data = await res.json();
         setMarketProperties(data);
@@ -105,7 +105,7 @@ export function App() {
   // Fetch Session Configuration
   const fetchSession = async () => {
     try {
-      const res = await fetch('/api/game/session');
+      const res = await fetch('/api/game/session', { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         const data = await res.json();
         setTargetNetWorth(data.targetNetWorth || 10_000_000);
@@ -348,7 +348,7 @@ export function App() {
   // Procedural Property Seeding
   const handleGenerateProperties = async () => {
     try {
-      const res = await fetch('/api/market/generate?count=6', { method: 'POST' });
+      const res = await fetch('/api/market/generate?count=6', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         showToast('Procedural market generator seeded 6 new properties!');
         fetchMarketProperties();
@@ -389,7 +389,7 @@ export function App() {
   // Target Net Worth Update
   const handleSetTarget = async (newTarget: number) => {
     try {
-      const res = await fetch(`/api/game/target?target=${newTarget}`, { method: 'POST' });
+      const res = await fetch(`/api/game/target?target=${newTarget}`, { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('metrohunt_token')}` } });
       if (res.ok) {
         setTargetNetWorth(newTarget);
         showToast(`Winning target adjusted to $${(newTarget / 1_000_000).toLocaleString()}M`);
@@ -402,7 +402,7 @@ export function App() {
   // Reset Game State
   const handleResetGame = async () => {
     try {
-      const res = await fetch('/api/game/reset', { method: 'POST' });
+      const res = await fetch('/api/game/reset', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         setVictoryData(null);
         showToast('All portfolios, loans, and turns reset to initial state.');

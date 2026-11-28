@@ -1,13 +1,15 @@
-using System.Security.Claims;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.DTOs;
 using MetroHunt.Server.Services;
+using MetroHunt.Server.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace MetroHunt.Server.Controllers
 {
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class MarketController : ControllerBase
     {
@@ -54,13 +56,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("buy/{propertyId}")]
         public async Task<IActionResult> BuyProperty(int propertyId, [FromBody] BuyPropertyRequestDto? request)
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             byte[]? rowVersion = null;
             if (!string.IsNullOrEmpty(request?.RowVersionBase64))
@@ -87,13 +83,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("renovate/{propertyId}")]
         public async Task<IActionResult> RenovateProperty(int propertyId)
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             var result = await _engine.RenovatePropertyAsync(propertyId, playerId);
             if (!result.Success)
@@ -107,13 +97,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("audit/{propertyId}")]
         public async Task<IActionResult> LaunchRegulatoryAudit(int propertyId)
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             var result = await _engine.LaunchRegulatoryAuditAsync(propertyId, playerId);
             if (!result.Success)
@@ -127,13 +111,7 @@ namespace MetroHunt.Server.Controllers
         [HttpGet("audit-logs")]
         public async Task<IActionResult> GetAuditLogs()
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             var logs = await _engine.GetAuditLogsAsync(playerId);
             return Ok(logs);
@@ -166,13 +144,7 @@ namespace MetroHunt.Server.Controllers
         [HttpPost("loan")]
         public async Task<IActionResult> TakeLoan([FromBody] LoanRequestDto request)
         {
-            string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(playerId))
-            {
-                var defaultPlayer = await _context.Users.FirstOrDefaultAsync();
-                if (defaultPlayer == null) return Unauthorized("No registered player.");
-                playerId = defaultPlayer.Id;
-            }
+            string playerId = User.GetPlayerId();
 
             var result = await _engine.TakeLoanAsync(playerId, request.Principal);
             if (!result.Success)

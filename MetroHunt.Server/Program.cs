@@ -127,6 +127,8 @@ app.UseAuthorization();
 
 // Map SignalR Hub and API Controllers
 app.MapHub<GameHub>("/hubs/game");
+app.MapGet("/api/health", async (MetroHuntDbContext db) =>
+    Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync() ? "ok" : "unreachable" }));
 app.MapControllers();
 
 // 9. Startup Seeding & Database Verification

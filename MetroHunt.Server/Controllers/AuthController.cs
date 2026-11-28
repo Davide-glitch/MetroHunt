@@ -4,6 +4,7 @@ using System.Text;
 using MetroHunt.Server.Data;
 using MetroHunt.Server.DTOs;
 using MetroHunt.Server.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -134,6 +135,7 @@ namespace MetroHunt.Server.Controllers
             return Ok(Success(user, $"Welcome back, {user.UserName}! Your portfolio is loaded."));
         }
 
+        [Authorize]
         [HttpGet("me")]
         public async Task<IActionResult> GetCurrentUser()
         {
