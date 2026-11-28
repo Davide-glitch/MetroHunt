@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navbar } from './components/Navbar';
-import { RaceTracker } from './components/RaceTracker';
+import { GoalTracker } from './components/GoalTracker';
 import { FinancialMetrics } from './components/FinancialMetrics';
 import { PortfolioTable } from './components/PortfolioTable';
 import { Marketplace } from './components/Marketplace';
@@ -235,20 +235,12 @@ export function App() {
           centralBankRate={player.loanAnnualRate}
         />
 
-        <RaceTracker
-          targetNetWorth={player.targetNetWorth}
-          players={[
-            {
-              playerId: player.id,
-              playerName: player.userName,
-              netWorth: player.netWorth,
-              propertiesOwned: player.ownedProperties.length,
-              isEliminated: false,
-            },
-          ]}
-          currentPlayerId={player.id}
-          currentNetWorth={player.netWorth}
-          currentPropertiesCount={player.ownedProperties.length}
+        <GoalTracker
+          playerName={player.userName}
+          netWorth={player.netWorth}
+          target={player.targetNetWorth}
+          propertiesCount={player.ownedProperties.length}
+          goalReachedAtTurn={player.goalReachedAtTurn}
           onSetTarget={handleSetTarget}
         />
 
