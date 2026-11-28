@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShoppingBag, Sparkles, Lock, KeyRound } from 'lucide-react';
 import { getPropertyVisual } from '../utils/propertyVisuals';
+import { PropertyImage } from './PropertyImage';
 
 export interface MarketProperty {
   id: number;
@@ -60,7 +61,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
           const isOwned = !!prop.ownerId;
           const isOwnedByMe = prop.ownerId === currentUserId;
           const canAfford = liquidBalance >= prop.price && !isOwned;
-          const visual = getPropertyVisual(prop.type, prop.district, prop.id, prop.title);
+          const visual = getPropertyVisual(prop.type, prop.district, prop.id);
 
           return (
             <div
@@ -76,14 +77,12 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
               <div>
                 {/* Visual Image Header */}
                 <div className="relative h-40 w-full overflow-hidden bg-slate-900">
-                  <img
-                    src={visual.image}
+                  <PropertyImage
+                    type={prop.type}
+                    district={prop.district}
+                    id={prop.id}
                     alt={prop.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 filter brightness-90 group-hover:brightness-100"
-                    loading="lazy"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.visibility = 'hidden';
-                    }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
                   

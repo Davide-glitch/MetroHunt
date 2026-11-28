@@ -1,5 +1,7 @@
 // Shapes of the JSON the Metro Hunt API returns (see MetroHunt.Server/DTOs).
 
+export type PropertyType = 'Apartment' | 'House' | 'Commercial' | 'HighRise';
+
 export interface Property {
   id: number;
   title: string;

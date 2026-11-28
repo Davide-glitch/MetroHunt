@@ -1,15 +1,21 @@
-export interface PropertyVisual {
+import type { PropertyType } from '../lib/types';
+
+interface VisualSource {
   badge: string;
   image: string;
   architecturalStyle: string;
 }
 
+export interface PropertyVisual extends VisualSource {
+  /** Bundled photo shown when the remote image cannot load (offline demo, blocked CDN). */
+  fallbackImage: string;
+}
+
 /**
- * MANDATORY RULE: NO TWO PROPERTIES EVER SHARE THE SAME IMAGE.
- * 104 completely unique architectural designs.
- * Every single Unsplash photo ID is verified unique across the entire application.
+ * Unsplash photos used for listing cards. Entries 1-64 come in blocks of 16 per
+ * property type; the extras after that are assigned to a type by keyword.
  */
-export const ALL_UNIQUE_VISUALS: PropertyVisual[] = [
+const VISUALS: VisualSource[] = [
   // 1 - 16: Modern & High-End Urban Architecture
   {
     badge: 'Urban Glass Loft',
@@ -338,7 +344,7 @@ export const ALL_UNIQUE_VISUALS: PropertyVisual[] = [
     architecturalStyle: 'NYC Financial Tower'
   },
 
-  // 65 - 104: Additional Unique Architectural Assets
+  // 65 - 104: Mixed extras, sorted into the pools above by keyword
   {
     badge: 'Ironwork Foundry Arcade',
     image: 'https://images.unsplash.com/photo-1541971875076-8f970d573be6?auto=format&fit=crop&w=800&q=80',
@@ -541,53 +547,60 @@ export const ALL_UNIQUE_VISUALS: PropertyVisual[] = [
   }
 ];
 
-/**
- * MANDATORY RULE: NO TWO PROPERTIES EVER SHARE THE SAME IMAGE.
- *
- * Every property has a unique positive ID in the database (1, 2, 3, 4, 5...).
- * We map property.id directly to a distinct index in ALL_UNIQUE_VISUALS.
- * 
- * Result:
- * - Property #1 gets Image #1
- * - Property #2 gets Image #2
- * - Property #3 gets Image #3
- * ...
- * - Property #50 gets Image #50
- *
- * It is mathematically impossible for two properties to have the same image.
- */
-export const getPropertyVisual = (
-  _type: string,
-  district: string,
-  id: number = 0,
-  title: string = ''
-): PropertyVisual => {
-  // Safe unique ID fallback
-  let effectiveId = id;
-  if (!effectiveId || effectiveId <= 0) {
-    // Generate deterministic hash from title if ID is not assigned yet
-    let hash = 101;
-    for (let i = 0; i < title.length; i++) {
-      hash = (hash * 31 + title.charCodeAt(i)) % 10007;
-    }
-    effectiveId = Math.abs(hash) + 1;
-  }
-
-  // 1-to-1 unique mapping: Property 1 gets index 0, Property 2 gets index 1, etc.
-  const index = Math.abs(effectiveId - 1) % ALL_UNIQUE_VISUALS.length;
-  const baseVisual = ALL_UNIQUE_VISUALS[index];
-
-  // If effectiveId exceeds pool length, attach a deterministic signature so even the URL is 100% unique
-  const finalImage = effectiveId <= ALL_UNIQUE_VISUALS.length
-    ? baseVisual.image
-    : `${baseVisual.image}&sig=${effectiveId}`;
-
-  // District prefix for architectural immersion
-  const districtPrefix = district === 'Financial' ? 'Prime ' : district === 'Downtown' ? 'Metro ' : district === 'Suburbs' ? 'Estate ' : 'Urban ';
-
-  return {
-    badge: `${districtPrefix}${baseVisual.badge}`,
-    image: finalImage,
-    architecturalStyle: baseVisual.architecturalStyle
-  };
+const TYPE_RANGES: Record<PropertyType, [number, number]> = {
+  Apartment: [0, 16],
+  House: [16, 32],
+  Commercial: [32, 48],
+  HighRise: [48, 64],
 };
+
+const EXTRA_KEYWORDS: [PropertyType, RegExp][] = [
+  ['HighRise', /tower|spire|obelisk|high-rise|pinnacle/i],
+  ['Commercial', /center|park|plaza|arcade|foundry|hub|cube/i],
+  ['House', /villa|estate|manor|residence|lodge|house|sanctuary/i],
+  ['Apartment', /flat|studio|suite|penthouse|loft|atelier/i],
+];
+
+const FALLBACK_IMAGES: Record<PropertyType, string> = {
+  Apartment: '/properties/apartment-loft.jpg',
+  House: '/properties/suburban-villa.jpg',
+  Commercial: '/properties/commercial-tower.jpg',
+  HighRise: '/properties/highrise-flagship.jpg',
+};
+
+const DISTRICT_PREFIX: Record<string, string> = {
+  Financial: 'Prime ',
+  Downtown: 'Metro ',
+  Suburbs: 'Estate ',
+  Industrial: 'Urban ',
+};
+
+const POOLS: Record<PropertyType, VisualSource[]> = { Apartment: [], House: [], Commercial: [], HighRise: [] };
+
+VISUALS.forEach((visual, index) => {
+  const ranged = (Object.keys(TYPE_RANGES) as PropertyType[]).find(type => {
+    const [from, to] = TYPE_RANGES[type];
+    return index >= from && index < to;
+  });
+  const type = ranged ?? EXTRA_KEYWORDS.find(([, pattern]) => pattern.test(visual.badge))?.[0];
+  if (type) POOLS[type].push(visual);
+});
+
+const isPropertyType = (value: string): value is PropertyType => value in POOLS;
+
+/**
+ * Picks a photo that matches the property's type. The same listing always gets the
+ * same photo; neighbouring ids get different ones (a pool has 20+ photos).
+ */
+export function getPropertyVisual(type: string, district: string, id: number): PropertyVisual {
+  const key: PropertyType = isPropertyType(type) ? type : 'Apartment';
+  const pool = POOLS[key];
+  const visual = pool[Math.abs(id) % pool.length];
+
+  const prefix = DISTRICT_PREFIX[district] ?? '';
+  return {
+    ...visual,
+    badge: visual.badge.startsWith(prefix) ? visual.badge : `${prefix}${visual.badge}`,
+    fallbackImage: FALLBACK_IMAGES[key],
+  };
+}
