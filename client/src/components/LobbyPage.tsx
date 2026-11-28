@@ -9,28 +9,18 @@ import {
   UserPlus 
 } from 'lucide-react';
 import { InvestorAuthModal } from './InvestorAuthModal';
+import type { AuthResponse } from '../lib/types';
 
 interface LobbyPageProps {
   initialPlayerName: string;
   initialTarget: number;
-  onStartCareer: (playerName: string, password: string, targetNetWorth: number) => Promise<boolean> | void;
-  onResumeSavedCareer: (playerName: string, password: string) => Promise<boolean> | void;
-  onAuthSuccess?: (data: {
-    token: string;
-    userId: string;
-    userName: string;
-    email: string;
-    liquidBalance: number;
-    message: string;
-  }, target: number) => void;
+  onAuthSuccess: (data: AuthResponse, mode: 'signin' | 'register', target: number) => void;
   onNotify: (message: string) => void;
 }
 
 export const LobbyPage: React.FC<LobbyPageProps> = ({
   initialPlayerName,
   initialTarget,
-  onStartCareer,
-  onResumeSavedCareer,
   onAuthSuccess,
   onNotify
 }) => {
@@ -66,21 +56,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
     setIsAuthModalOpen(true);
   };
 
-  const handleAuthSuccess = (data: {
-    token: string;
-    userId: string;
-    userName: string;
-    email: string;
-    liquidBalance: number;
-    message: string;
-  }) => {
-    if (onAuthSuccess) {
-      onAuthSuccess(data, selectedTarget);
-    } else if (authModalMode === 'register') {
-      onStartCareer(data.userName, '', selectedTarget);
-    } else {
-      onResumeSavedCareer(data.userName, '');
-    }
+  const handleAuthSuccess = (data: AuthResponse) => {
+    onAuthSuccess(data, authModalMode, selectedTarget);
   };
 
   return (

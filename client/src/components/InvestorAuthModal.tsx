@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Sparkles
 } from 'lucide-react';
+import type { AuthResponse } from '../lib/types';
 
 export interface SavedInvestorProfile {
   userName: string;
@@ -26,14 +27,7 @@ interface InvestorAuthModalProps {
   initialMode?: 'signin' | 'register';
   initialName?: string;
   onClose: () => void;
-  onSuccess: (data: {
-    token: string;
-    userId: string;
-    userName: string;
-    email: string;
-    liquidBalance: number;
-    message: string;
-  }) => void;
+  onSuccess: (data: AuthResponse) => void;
 }
 
 export const InvestorAuthModal: React.FC<InvestorAuthModalProps> = ({
@@ -207,14 +201,7 @@ export const InvestorAuthModal: React.FC<InvestorAuthModalProps> = ({
         // Ignore localStorage error
       }
 
-      onSuccess({
-        token: data.token,
-        userId: data.userId,
-        userName: data.userName,
-        email: data.email,
-        liquidBalance: data.liquidBalance,
-        message: data.message
-      });
+      onSuccess(data as AuthResponse);
       onClose();
     } catch (err: any) {
       setErrorMessage(`Connection error: ${err.message || 'Server is not reachable'}`);
