@@ -107,21 +107,30 @@ export const MarketCycleTimer: React.FC<MarketCycleTimerProps> = ({ turn, onAdva
             {events.length === 0 ? (
               <p className="mt-0.5 text-xs text-slate-500">Calm market, no active events.</p>
             ) : (
-              <ul className="mt-1 space-y-1">
+              <ul className="mt-1 space-y-1.5">
                 {events.map((event) => {
                   const rising = event.multiplier >= 1;
                   return (
-                    <li key={`${event.title}-${event.affectedDistrict}-${event.remainingTurns}`} className="flex items-center gap-1.5 text-xs" title={event.description}>
+                    <li
+                      key={`${event.title}-${event.affectedDistrict}-${event.remainingTurns}`}
+                      className="flex items-start gap-1.5 text-xs"
+                      title={event.description}
+                    >
                       {rising ? (
-                        <TrendingUp size={13} className="text-emerald-400 shrink-0" />
+                        <TrendingUp size={13} className="text-emerald-400 shrink-0 mt-0.5" />
                       ) : (
-                        <TrendingDown size={13} className="text-rose-400 shrink-0" />
+                        <TrendingDown size={13} className="text-rose-400 shrink-0 mt-0.5" />
                       )}
-                      <span className="font-semibold text-slate-200 truncate">{event.title}</span>
-                      <span className={`font-mono shrink-0 ${rising ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {eventEffect(event)}
+                      <span className="leading-tight">
+                        <span className="font-semibold text-slate-200">{event.title}</span>
+                        <span className="block font-mono text-[11px]">
+                          <span className={rising ? 'text-emerald-400' : 'text-rose-400'}>{eventEffect(event)}</span>
+                          <span className="text-slate-500">
+                            {' '}
+                            · {event.remainingTurns} {event.remainingTurns === 1 ? 'cycle' : 'cycles'} left
+                          </span>
+                        </span>
                       </span>
-                      <span className="font-mono text-slate-500 shrink-0">· {event.remainingTurns} left</span>
                     </li>
                   );
                 })}

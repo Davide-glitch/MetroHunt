@@ -10,6 +10,8 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    // The API's CORS policy and start.bat expect 5173; fail instead of silently moving to 5174.
+    strictPort: true,
     host: true,
     allowedHosts: true,
     proxy: {

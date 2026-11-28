@@ -51,7 +51,7 @@ if not exist "client\node_modules\" (
     popd
 )
 
-call :probe http://localhost:5173/
+call :port_open 5173
 if errorlevel 1 (
     echo [2/2] Starting the web client on http://localhost:5173 ...
     start "MetroHunt Client" /D "%~dp0client" cmd /k "npm run dev"
@@ -73,6 +73,12 @@ if "!OPEN_BROWSER!"=="1" (
 endlocal
 exit /b 0
 
+rem Succeeds when the URL answers 200.
 :probe
-powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri '%~1' -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } } catch { }; exit 1" >nul 2>&1
+powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri '%~1' -TimeoutSec 5; if ($r.StatusCode -eq 200) { exit 0 } } catch { }; exit 1" >nul 2>&1
+exit /b %errorlevel%
+
+rem Succeeds when something listens on the local TCP port (a busy dev server may answer HTTP slowly).
+:port_open
+powershell -NoProfile -Command "$c = New-Object Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1', %~1); exit 0 } catch { exit 1 } finally { $c.Close() }" >nul 2>&1
 exit /b %errorlevel%
