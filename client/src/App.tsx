@@ -218,14 +218,12 @@ export function App() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
       <Navbar
         userName={player.userName}
-        onOpenLobby={() => setView('lobby')}
+        onLeave={() => setView('lobby')}
         onAbandon={handleAbandonCareer}
         onOpenLoan={() => setIsLoanOpen(true)}
         onWorkDeal={() => setIsWorkDealOpen(true)}
-        isWorking={false}
         onAdvanceTurn={handleAdvanceTurn}
         isAdvancing={busy === 'advance'}
-        onResetGame={handleAbandonCareer}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
