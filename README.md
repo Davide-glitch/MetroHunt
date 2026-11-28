@@ -171,7 +171,7 @@ docker-compose.yml         SQL Server 2022 for local development
 ## Tests and CI
 
 ```powershell
-dotnet test MetroHunt.sln     # 48 server tests, about 2 seconds, no database server needed
+dotnet test MetroHunt.sln     # 49 server tests, about 2 seconds, no database server needed
 cd client
 npm run lint                  # oxlint, fails on any warning
 npm run build                 # type-check + production build

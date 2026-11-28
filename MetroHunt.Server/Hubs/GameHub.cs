@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace MetroHunt.Server.Hubs
@@ -33,8 +34,17 @@ namespace MetroHunt.Server.Hubs
         public List<string> PlayerNames { get; set; } = new();
     }
 
+    /// <summary>
+    /// Multiplayer lobby rooms (groundwork: the current client does not connect yet).
+    /// Players are identified by their JWT, never by ids the caller sends.
+    /// </summary>
+    [Authorize]
     public class GameHub : Hub
     {
+        private const int MaxRooms = 50;
+        private const int MaxRoomIdLength = 40;
+        private const int MaxRoomNameLength = 60;
+
         private readonly ILogger<GameHub> _logger;
 
         // Thread-safe multi-room registry
@@ -69,9 +79,25 @@ namespace MetroHunt.Server.Hubs
             _logger = logger;
         }
 
+        private string CallerId => Context.UserIdentifier ?? Context.ConnectionId;
+
+        private string CallerName => Context.User?.Identity?.Name ?? "Investor";
+
+        /// <remarks>playerId and playerName are kept for compatibility and ignored; the JWT decides.</remarks>
         public async Task JoinRoom(string roomId, string playerId, string playerName)
         {
             string sanitizedRoomId = string.IsNullOrWhiteSpace(roomId) ? "main" : roomId.Trim().ToLowerInvariant();
+            if (sanitizedRoomId.Length > MaxRoomIdLength)
+            {
+                await Clients.Caller.SendAsync("LobbyError", "That room id is too long.");
+                return;
+            }
+
+            if (!_rooms.ContainsKey(sanitizedRoomId) && _rooms.Count >= MaxRooms)
+            {
+                await Clients.Caller.SendAsync("LobbyError", "Too many rooms are open. Join an existing one.");
+                return;
+            }
 
             // 1. Remove from previous room if any
             if (_connectionRooms.TryRemove(Context.ConnectionId, out var oldRoomId))
@@ -112,8 +138,8 @@ namespace MetroHunt.Server.Hubs
             var lobbyPlayer = new LobbyPlayer
             {
                 ConnectionId = Context.ConnectionId,
-                PlayerId = playerId,
-                PlayerName = string.IsNullOrWhiteSpace(playerName) ? "Investor" : playerName,
+                PlayerId = CallerId,
+                PlayerName = CallerName,
                 IsReady = false,
                 IsHost = isFirst
             };
@@ -133,16 +159,28 @@ namespace MetroHunt.Server.Hubs
 
         public async Task CreateRoom(string roomName, decimal targetGoal, string playerId, string playerName)
         {
-            string newRoomId = $"syndicate_{Random.Shared.Next(100, 999)}";
+            if (_rooms.Count >= MaxRooms)
+            {
+                await Clients.Caller.SendAsync("LobbyError", "Too many rooms are open. Join an existing one.");
+                return;
+            }
+
+            // A random 3-digit id used to collide and silently replace a room that had players in it.
+            string newRoomId = $"room_{Guid.NewGuid():N}"[..13];
+            string name = string.IsNullOrWhiteSpace(roomName) ? $"Market Room {newRoomId}" : roomName.Trim();
             var newRoom = new LobbyRoom
             {
                 RoomId = newRoomId,
-                RoomName = string.IsNullOrWhiteSpace(roomName) ? $"Market Room {newRoomId}" : roomName.Trim(),
+                RoomName = name.Length > MaxRoomNameLength ? name[..MaxRoomNameLength] : name,
                 TargetGoal = targetGoal > 0 ? targetGoal : 10_000_000m
             };
 
-            _rooms[newRoomId] = newRoom;
-            _logger.LogInformation("New custom room created: {RoomName} ({RoomId}) by {PlayerName}", newRoom.RoomName, newRoomId, playerName);
+            if (!_rooms.TryAdd(newRoomId, newRoom))
+            {
+                await Clients.Caller.SendAsync("LobbyError", "Could not create the room. Try again.");
+                return;
+            }
+            _logger.LogInformation("New custom room created: {RoomName} ({RoomId}) by {PlayerName}", newRoom.RoomName, newRoomId, CallerName);
 
             await JoinRoom(newRoomId, playerId, playerName);
         }

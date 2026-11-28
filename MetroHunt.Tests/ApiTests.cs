@@ -153,6 +153,13 @@ namespace MetroHunt.Tests
         }
 
         [Fact]
+        public async Task The_lobby_hub_requires_a_signed_in_player()
+        {
+            var response = await _factory.CreateClient().PostAsync("/hubs/game/negotiate?negotiateVersion=1", null);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        [Fact]
         public async Task Loans_over_the_credit_limit_are_refused()
         {
             var client = await _factory.CreatePlayerClientAsync();
